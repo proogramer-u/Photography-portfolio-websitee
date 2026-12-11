@@ -24,12 +24,11 @@
 .gallery-overview-trigger, .gallery-overview-close {
   min-height: 44px;
   padding-inline: .875rem;
-  border: 1px solid #292929;
   color: #171717;
   background: white;
   cursor: pointer;
 }
-.gallery-overview-trigger { grid-column: 3; justify-self: end; display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.gallery-overview-trigger { grid-column: 3; justify-self: end; display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; border: 1px solid #292929; }
 .gallery-overview-trigger:hover, .gallery-overview-close:hover, .gallery-overview-tile:hover { background: #f4f2ee; }
 .gallery-overview :focus-visible, .gallery-overview-trigger:focus-visible { outline: 2px solid #171717; outline-offset: 3px; }
 .gallery-overview {
@@ -63,7 +62,6 @@
   padding: 1.25rem clamp(1rem, 5vw, 4.5rem) 2rem;
 }
 .gallery-overview-tile { display: grid; gap: .375rem; width: 100%; padding: .375rem; border: 1px solid transparent; cursor: pointer; }
-.gallery-overview-tile[aria-current="true"] { border-color: #292929; }
 .gallery-overview-tile .portfolio-image { display: grid; width: 100%; aspect-ratio: 4 / 3; }
 .gallery-overview-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .gallery-overview-flight { position: fixed; z-index: 1; max-width: none; pointer-events: none; transform-origin: top left; }
