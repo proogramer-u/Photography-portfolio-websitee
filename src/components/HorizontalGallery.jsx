@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import Header from './Header'
+import GalleryPhotoOverview from './GalleryPhotoOverview'
 import PageTransition from './PageTransition'
 import ProjectGallerySkeleton from './ProjectGallerySkeleton'
 import SkeletonImage from './SkeletonImage'
@@ -15,19 +16,37 @@ export default function HorizontalGallery({ images, isLiveUnavailable = false, i
   const lastScroll = useRef(-Infinity)
   const [current, setCurrent] = useState(0)
   const reduced = useReducedMotion()
+  const hasOverview = !isLoading && !errorMessage && images.length > 1
+  const scrollToPhoto = useCallback((index, behavior) => {
+    const element = scroller.current
+    const slide = slides.current[index]
+    if (!element || !slide) return false
+    const frame = element.getBoundingClientRect()
+    const target = slide.getBoundingClientRect()
+    active.current = index
+    setCurrent(index)
+    element.scrollTo({
+      left: element.scrollLeft + target.left + target.width / 2 - frame.left - frame.width / 2,
+      behavior,
+    })
+    return true
+  }, [])
   const navigate = useCallback((direction) => {
     if (performance.now() < lock.current) return false
     const next = Math.min(images.length - 1, Math.max(0, active.current + direction))
-    const slide = slides.current[next]
-    if (!slide || next === active.current) return false
-    const frame = scroller.current.getBoundingClientRect()
-    const target = slide.getBoundingClientRect()
+    if (next === active.current || !scrollToPhoto(next, reduced ? 'auto' : 'smooth')) return false
     lock.current = performance.now() + (reduced ? 0 : 500)
-    active.current = next
-    setCurrent(next)
-    scroller.current.scrollTo({ left: scroller.current.scrollLeft + target.left + target.width / 2 - frame.left - frame.width / 2, behavior: reduced ? 'auto' : 'smooth' })
     return true
-  }, [images.length, reduced])
+  }, [images.length, reduced, scrollToPhoto])
+
+  function selectPhoto(index) {
+    lock.current = 0
+    scrollToPhoto(index, 'instant')
+  }
+
+  function getLoadedPhoto(index) {
+    return slides.current[index]?.querySelector('.portfolio-image.is-loaded img')
+  }
   useEffect(() => {
     const element = scroller.current
     let timer
@@ -85,7 +104,7 @@ export default function HorizontalGallery({ images, isLiveUnavailable = false, i
     {isLiveUnavailable && <p role="status" className="px-6 text-center text-sm text-gray-500">Live gallery content is temporarily unavailable. Showing the local collection.</p>}
     <main ref={scroller} tabIndex={0} aria-label="Gallery photographs" aria-describedby="photo-navigation-help" onKeyDown={keyboard} className="horizontal-photo-scroller flex-1 min-h-0 overflow-x-auto overflow-y-hidden flex items-center snap-x snap-mandatory scrollbar-hide" aria-busy={isLoading}>
       <span id="photo-navigation-help" className="sr-only">Swipe or scroll sideways. On desktop, use the left and right arrow keys immediately. You can also focus the gallery or use the Previous and Next photograph controls. Mouse wheel navigation is available when focused.</span>
-      {isLoading ? <ProjectGallerySkeleton /> : errorMessage ? <div role="alert" className="w-full p-8 text-center text-gray-500"><p>{errorMessage}</p>{onRetry && <button type="button" onClick={onRetry} className="mt-3 min-h-11 underline underline-offset-4">Try again</button>}</div> : <div className="flex gap-20 px-[10vw] h-full items-center py-8">
+      {isLoading ? <ProjectGallerySkeleton /> : errorMessage ? <div role="alert" className="w-full p-8 text-center text-gray-500"><p>{errorMessage}</p>{onRetry && <button type="button" onClick={onRetry} className="mt-3 min-h-11 underline underline-offset-4">Try again</button>}</div> : <div className="flex gap-20 px-[10vw] md:px-[20vw] h-full items-center py-8">
         {images.map((img, index) => <div ref={(element) => { slides.current[index] = element }} key={img.id || img.url || index} className="flex flex-col items-center justify-center snap-center shrink-0 w-[80vw] md:w-[60vw]">
           <div className="horizontal-photo-stage" onPointerDown={(event) => { pointer.current = { x: event.clientX, y: event.clientY, moved: false } }} onPointerMove={(event) => { if (pointer.current && Math.hypot(event.clientX - pointer.current.x, event.clientY - pointer.current.y) > 8) pointer.current.moved = true }} onPointerCancel={() => { if (pointer.current) pointer.current.moved = true }}>
             <SkeletonImage variant="project" src={img.url} alt={img.caption || `Gallery image ${index + 1}`} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" fetchPriority={index === 0 ? 'high' : 'auto'} className="max-h-[60vh] w-auto object-contain" />
@@ -97,6 +116,15 @@ export default function HorizontalGallery({ images, isLiveUnavailable = false, i
       </div>}
     </main>
     {!isLoading && images.length > 0 && <span className="sr-only" role="status" aria-live="polite">Photograph {current + 1} of {images.length}</span>}
-    <footer className="text-center py-6 text-gray-500 shrink-0">Copyright © All rights reserved.</footer>
+    <footer className={hasOverview ? 'horizontal-gallery-footer' : 'text-center py-6 text-gray-500 shrink-0'}>
+      <span>Copyright © All rights reserved.</span>
+      {hasOverview && <GalleryPhotoOverview
+        images={images}
+        current={current}
+        getLoadedPhoto={getLoadedPhoto}
+        onSelect={selectPhoto}
+        reduced={reduced}
+      />}
+    </footer>
   </div></PageTransition>
 }
