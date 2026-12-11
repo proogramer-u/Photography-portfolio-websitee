@@ -10,6 +10,7 @@ import AdminPhotoPreview from '../components/admin/AdminPhotoPreview'
 import AdminCoverEditor from '../components/admin/AdminCoverEditor'
 import AdminPhotoUpload from '../components/admin/AdminPhotoUpload'
 import AdminTrash from '../components/admin/AdminTrash'
+import AdminDriveDrafts from '../components/admin/AdminDriveDrafts'
 import { listAllGalleries } from '../lib/galleryApi'
 import { renameGallery, setGalleryStatus, setGalleryCover, moveGalleryToTrash } from '../lib/adminGalleryApi'
 import { supabase } from '../lib/supabase'
@@ -129,13 +130,19 @@ export default function AdminPage({ session }) {
 
   return (
     <PageTransition>
-      <AdminWorkspace galleries={galleries} selectedId={selectedId} loading={loading} error={error} notice={notice} busy={busy} onSelect={selectGallery} onCreate={onCreate} onSignOut={signOut} onMenu={() => openDialog({ type: 'navigation' })} onRename={onRename} onEditCover={onEditCover} onStatus={handleStatus} onDelete={handleDelete} onPhoto={(photo) => openDialog({ type: 'photo', photoId: photo.id })} onPhotoDelete={(photo) => openDialog({ type: 'photo', photoId: photo.id, confirmDelete: true })} onTrash={() => openDialog({ type: 'trash' })} onUpload={() => openDialog({ type: 'upload' })} onRetry={refresh} />
+      <AdminWorkspace galleries={galleries} selectedId={selectedId} loading={loading} error={error} notice={notice} busy={busy} onSelect={selectGallery} onCreate={onCreate} onSignOut={signOut} onMenu={() => openDialog({ type: 'navigation' })} onRename={onRename} onEditCover={onEditCover} onStatus={handleStatus} onDelete={handleDelete} onPhoto={(photo) => openDialog({ type: 'photo', photoId: photo.id })} onPhotoDelete={(photo) => openDialog({ type: 'photo', photoId: photo.id, confirmDelete: true })} onTrash={() => openDialog({ type: 'trash' })} onUpload={() => openDialog({ type: 'upload' })} onDriveDrafts={() => openDialog({ type: 'drive' })} onRetry={refresh} />
       <AnimatePresence mode="wait">
-      {dialog && (dialog.type !== 'photo' || selectedPhoto) && (dialog.type !== 'upload' || selected) && <AdminDialog key={`${dialog.type}-${dialog.gallery?.id || dialog.photoId || (dialog.type === 'upload' ? selectedId : '')}`} title={{ create: 'Create Gallery', rename: 'Rename Gallery', navigation: 'My Galleries', upload: 'Upload Photos', photo: 'Photograph', cover: 'Edit Gallery Cover', trash: 'Trash', trashGallery: 'Move Gallery to Trash' }[dialog.type]} onClose={closeDialog} dismissible={!busy} wide={['photo', 'trash'].includes(dialog.type)}>
+      {dialog && (dialog.type !== 'photo' || selectedPhoto) && (dialog.type !== 'upload' || selected) && <AdminDialog key={`${dialog.type}-${dialog.gallery?.id || dialog.photoId || (dialog.type === 'upload' ? selectedId : '')}`} title={{ create: 'Create Gallery', rename: 'Rename Gallery', navigation: 'My Galleries', upload: 'Upload Photos', photo: 'Photograph', cover: 'Edit Gallery Cover', trash: 'Trash', trashGallery: 'Move Gallery to Trash', drive: 'Google Drive Drafts' }[dialog.type]} onClose={closeDialog} dismissible={!busy} wide={['photo', 'trash', 'drive'].includes(dialog.type)}>
         {dialogError && <div className="admin-feedback admin-feedback-error" role="alert"><p>{dialogError}</p>{dialogRequiresRefresh && <button className="admin-button-secondary" disabled={busy} onClick={async () => { setDialog(null); await refresh() }}>Refresh galleries</button>}</div>}
         {dialog.type === 'trashGallery' && <div className="admin-simple-form"><p>Move “{dialog.gallery.title}” to Trash? Its photographs, cover, and publication status will be preserved. You can restore it later.</p><div className="admin-form-actions"><button className="admin-button-secondary" disabled={busy} onClick={closeDialog}>Cancel</button><button className="admin-button-danger" disabled={busy || dialogRequiresRefresh} onClick={() => confirmGalleryTrash(dialog.gallery)}>{busy ? 'Moving…' : 'Move Gallery to Trash'}</button></div></div>}
         {dialog.type === 'trash' && <AdminTrash onSavingChange={setBusy} onChanged={refresh} />}
         {dialog.type === 'create' && <AdminGalleryForm onSavingChange={setBusy} onCancel={closeDialog} onSaved={async () => { setDialog(null); setNotice('Gallery created.'); await refresh() }} />}
+        {dialog.type === 'drive' && <AdminDriveDrafts onSavingChange={setBusy} onPublished={async (id) => {
+          setDialog(null)
+          setNotice('Drive gallery published.')
+          setSearchParams({ gallery: id })
+          await refresh()
+        }} />}
         {dialog.type === 'cover' && <AdminCoverEditor gallery={dialog.gallery} onSavingChange={setBusy} onCancel={closeDialog} onSaved={async () => { setDialog(null); setNotice('Gallery cover updated.'); await refresh() }} />}
         {dialog.type === 'rename' && <form className="admin-simple-form" onSubmit={(event) => { event.preventDefault(); runAction(() => renameGallery(dialog.gallery.id, renameValue), 'Gallery renamed. Its URL is unchanged.', true) }}><label>Gallery name<input autoFocus required value={renameValue} onChange={(event) => setRenameValue(event.target.value)} /></label><p>The existing gallery URL will stay the same.</p><button className="admin-button-primary" disabled={busy || !renameValue.trim()}>{busy ? 'Saving…' : 'Save Changes'}</button></form>}
         {dialog.type === 'navigation' && <AdminSidebar galleries={galleries} selectedId={selectedId} onSelect={selectGallery} onCreate={onCreate} onTrash={() => openDialog({ type: 'trash' })} onSignOut={signOut} busy={busy} />}

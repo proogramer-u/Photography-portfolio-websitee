@@ -1,6 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/drive-galleries", "schedule": "17 2 * * *" }
+  ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/gallery", "destination": "/index.html" },
+    { "source": "/project/:slug", "destination": "/index.html" },
+    { "source": "/project-:id", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/admin/login", "destination": "/index.html" }
   ]
 }

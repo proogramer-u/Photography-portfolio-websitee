@@ -52,6 +52,19 @@ Uploads accept JPEG and PNG files up to 20 MiB each. They're converted to WebP i
 
 Separate photo names, descriptions, alt text, and reordering saved photos still need to be connected. Caption editing uses the existing caption field; it does not require a database migration. Trash requires the photo migration (`supabase/migrations/20261014_photo_trash.sql`), then the gallery migration (`supabase/migrations/20261015_gallery_trash.sql`). Review and apply them separately before using Trash. Galleries and photos stay until you restore or permanently delete them. Moving a gallery to Trash preserves its collection; permanently deleting it removes all its photo records, including individually trashed photos.
 
+### Google Drive draft imports
+
+Once configured, put a folder named `/beach` directly inside the private Drive inbox to create a **Beach** draft. The slash is part of the folder name. Folders without it and folders nested deeper are skipped. Open **Admin → Google Drive Drafts → Scan now** to check immediately, or wait for the daily production scan.
+
+Preview photos, pick up to 200 JPEGs or PNGs, add captions, and select a cover before clicking **Upload & Publish**. Files stay in Drive until you approve the upload; the public gallery appears after the optimized copies are uploaded. A published Drive folder is not imported again.
+
+To enable imports:
+
+1. Apply [`20261211_drive_gallery_drafts.sql`](supabase/migrations/20261211_drive_gallery_drafts.sql) after the existing Supabase migrations.
+2. Enable the Google Drive API in a Google Cloud project and create a dedicated service account. Share the inbox folder with the service account's email as **Viewer**. Keep the folder private and set the folder ID (the part after `/folders/` in the link), account email, and private key in Vercel using the `DRIVE_` variables in [`.env.example`](.env.example).
+3. In the same Vercel environment, set `DRIVE_IMPORT_ADMIN_ID` to the owner's UUID from **Supabase → Authentication → Users**, `SUPABASE_SERVICE_ROLE_KEY` to the server-only service-role key, and `CRON_SECRET` to a random secret. None of these variables should use the `VITE_` prefix.
+4. To test locally, link the existing Vercel project and run `npx vercel env run -e development -- npx vercel dev` to pass the Development settings to the API. Open the printed URL and use **Scan now**. You can also test **Scan now** in a controlled Vercel Preview. Vercel runs the scheduled scan only on production; `npm run dev` alone does not run the importer API.
+
 ## A few things still to finish
 
 The admin login works, but owner-only permissions still need to be verified and enforced on the backend. The policies in `supabase/schema.sql` allow every authenticated account to manage content. The username alias and React route guard don't replace database and Storage permissions.
@@ -96,9 +109,7 @@ The build goes into `dist/`. To look at it locally:
 npm run preview
 ```
 
-For deployment, publish `dist/` and set the environment variables on your hosting platform before building. Changes to those variables need a rebuild.
-
-The host needs to serve `index.html` for app routes so opening or refreshing a gallery URL works. The current setup assumes the site is hosted at the root of its domain; a subdirectory needs extra Vite/router configuration. There isn't a hosting configuration included yet.
+Set the frontend environment variables on your hosting platform before building. Changes to those variables need a rebuild. `vercel.json` rewrites React Router page URLs to `index.html` and leaves requests for JavaScript, assets, and `/api/` alone. When adding a page that needs to support direct links, add its rewrite here. For the Drive importer, run `npx vercel dev` locally or deploy the repository on Vercel so its API is included; serving `dist/` alone only serves the frontend. Vercel schedules the daily scan in production.
 
 ## Finding your way around
 
