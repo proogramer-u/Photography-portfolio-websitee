@@ -5,7 +5,7 @@ import AdminSidebar from './AdminSidebar'
 import AdminGalleryGrid from './AdminGalleryGrid'
 import AdminPhotoGrid from './AdminPhotoGrid'
 
-export default function AdminWorkspace({ galleries, selectedId, loading, error, notice, busy, onSelect, onCreate, onSignOut, onMenu, onRename, onEditCover, onStatus, onDelete, onPhoto, onPhotoDelete, onTrash, onUpload, onRetry }) {
+export default function AdminWorkspace({ galleries, selectedId, loading, error, notice, busy, onSelect, onCreate, onSignOut, onMenu, onRename, onEditCover, onStatus, onDelete, onPhoto, onPhotoDelete, onTrash, onUpload, onDriveDrafts, onRetry }) {
   const reduced = useReducedMotion()
   const initialLoading = loading && !galleries.length
   const selected = galleries.find((gallery) => gallery.id === selectedId)
@@ -23,6 +23,7 @@ export default function AdminWorkspace({ galleries, selectedId, loading, error, 
           <details className="admin-account"><summary aria-label="Account menu"><span>C</span></summary><div className="admin-account-menu"><p>Portfolio administration</p><Link to="/gallery">View website</Link><button onClick={onSignOut} disabled={busy}>Sign Out</button></div></details>
         </header>
         <div className="admin-toolbar"><nav className="admin-breadcrumb" aria-label="Breadcrumb"><button onClick={() => onSelect(null)}>Portfolio</button><AdminIcon name="arrow" size={14} />{selected ? <><button onClick={() => onSelect(null)}>My Galleries</button><AdminIcon name="arrow" size={14} /><span aria-current="page">{selected.title}</span></> : <span aria-current="page">My Galleries</span>}</nav><button className="admin-button-primary" onClick={selected ? onUpload : onCreate} disabled={busy || Boolean(missing)}><AdminIcon name={selected ? 'upload' : 'plus'} size={17} />{selected ? 'Upload Photos' : 'Create Gallery'}</button></div>
+        {!selected && <div className="admin-detail-actions"><button type="button" onClick={onDriveDrafts} disabled={busy}>Google Drive Drafts</button></div>}
         {selected && <div className="admin-detail-actions"><span className={`admin-status ${selected.status === 'published' ? 'is-published' : ''}`}>{selected.status === 'published' ? 'Published' : 'Draft'}</span><button onClick={() => onRename(selected)} disabled={busy}>Rename gallery</button><button onClick={() => onEditCover(selected)} disabled={busy}>{selected.coverPath ? 'Edit cover' : 'Add cover'}</button><button onClick={() => onStatus(selected)} disabled={busy}>{selected.status === 'published' ? 'Unpublish' : 'Publish'}</button><button className="admin-danger-text" onClick={() => onDelete(selected)} disabled={busy}>Delete gallery</button></div>}
         <AnimatePresence initial={false}>{notice && <Motion.p key={notice} className="admin-feedback" role="status" initial={{ opacity: 0, y: reduced ? 0 : 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduced ? 0 : .18 }}>{notice}</Motion.p>}</AnimatePresence>
         {error && <div className="admin-feedback admin-feedback-error" role="alert"><p>{error}</p><button onClick={onRetry} disabled={busy || loading}>Try again</button></div>}
