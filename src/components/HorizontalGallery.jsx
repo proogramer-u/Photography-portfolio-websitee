@@ -16,7 +16,7 @@ export default function HorizontalGallery({ images, isLiveUnavailable = false, i
   const lastScroll = useRef(-Infinity)
   const [current, setCurrent] = useState(0)
   const reduced = useReducedMotion()
-  const hasOverview = !isLoading && !errorMessage && images.length > 1
+  const hasOverview = !isLoading && !errorMessage && images.length > 0
   const scrollToPhoto = useCallback((index, behavior) => {
     const element = scroller.current
     const slide = slides.current[index]
