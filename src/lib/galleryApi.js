@@ -57,7 +57,7 @@ function mapGallery(row) {
     status: row.status,
     images: (row.photos || [])
       .filter(photo => !photo.deleted_at)
-      .sort((a, b) => a.sort_order - b.sort_order)
+      .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id))
       .map((photo) => ({
         id: photo.id,
         trashSupported: Object.hasOwn(photo, 'deleted_at'),
