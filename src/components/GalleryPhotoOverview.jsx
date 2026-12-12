@@ -39,8 +39,10 @@ function animateOverview(dialog, panel, { opening, source, from, to, hidden }) {
     finished: Promise.allSettled(animations.map((animation) => animation.finished)),
     cancel() {
       animations.forEach((animation) => animation.cancel())
-      flight?.remove()
-      hidden.forEach((image) => { image.style.visibility = '' })
+      if (flight) {
+        flight.remove()
+        hidden.forEach((image) => { image.style.visibility = '' })
+      }
     },
   }
 }
