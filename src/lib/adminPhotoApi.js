@@ -26,6 +26,29 @@ function unconfirmed(action) {
   return error
 }
 
+export async function reorderGalleryPhotos(galleryId, expectedIds, newIds) {
+  if (!supabase) throw new Error('Photo management is not configured.')
+  let result
+  try {
+    result = await supabase.rpc('reorder_gallery_photos', {
+      target_gallery: galleryId,
+      expected_photo_ids: expectedIds,
+      new_photo_ids: newIds,
+    })
+  } catch {
+    throw unconfirmed('order save')
+  }
+  if (['PGRST202', '42883', '42703'].includes(result.error?.code)) {
+    throw new Error('Apply the photo order migration and its Trash prerequisites before reordering photos.')
+  }
+  if (!result.error && result.data === false) {
+    const error = new Error('This gallery changed while you were editing. Refresh before reordering.')
+    error.requiresRefresh = true
+    throw error
+  }
+  if (result.error || result.data !== true) throw unconfirmed('order save')
+}
+
 export async function updatePhotoCaption(galleryId, photo, value) {
   checkPhoto(galleryId, photo)
   if (typeof value !== 'string') throw new Error('Enter a valid caption.')
