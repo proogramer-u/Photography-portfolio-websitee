@@ -1,16 +1,12 @@
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
 import PageTransition from '../components/PageTransition'
 import { isAdminLoginConfigured, signInAdmin } from '../lib/adminAuth'
 
-export default function AdminLoginPage({ session }) {
-  const navigate = useNavigate()
+export default function AdminLoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  if (session) return <Navigate to="/admin" replace />
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -19,7 +15,6 @@ export default function AdminLoginPage({ session }) {
     try {
       const { error: signInError } = await signInAdmin({ username, password })
       if (signInError) setError(signInError.message)
-      else navigate('/admin')
     } finally {
       setIsSubmitting(false)
     }

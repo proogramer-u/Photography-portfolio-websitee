@@ -20,7 +20,7 @@ export default function GalleryPage() {
 
   useEffect(() => {
     let isCurrent = true
-    listPublishedGalleries()
+    listPublishedGalleries({ includePhotos: false })
       .then((data) => {
         if (isCurrent && data) setGalleries(data)
       })
@@ -45,7 +45,7 @@ export default function GalleryPage() {
   return (
     <PageTransition>
       <div className="portfolio-gallery-page min-h-dvh bg-white flex flex-col">
-        <Header />
+        <Header galleries={galleries} loadError={loadError} />
         <main className="max-w-7xl w-full mx-auto px-4 pt-12 sm:px-6 lg:px-8 flex-1">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10" aria-busy={isLoading}>
             {isLoading ? <GallerySkeleton /> : galleries.map((item) => (

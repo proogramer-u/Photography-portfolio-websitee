@@ -50,7 +50,7 @@ export default function AdminPhotoUpload({ gallery, onSaved, onSavingChange, onC
           <p>{entries.length} photograph{entries.length === 1 ? '' : 's'} selected</p>
           {entries.map((entry, index) => <div key={entry.id} className="border border-gray-200 p-3 space-y-2">
             <p className="break-all text-sm">{index + 1}. {entry.file.name}</p>
-            <label>Caption for photograph {index + 1}<input value={entry.caption} placeholder="Optional caption" onChange={(event) => setEntries(entries.map((item) => item.id === entry.id ? { ...item, caption: event.target.value } : item))} /></label>
+            <label>Caption for photograph {index + 1}<input maxLength={2000} value={entry.caption} placeholder="Optional caption" onChange={(event) => setEntries(entries.map((item) => item.id === entry.id ? { ...item, caption: event.target.value } : item))} /></label>
             <button type="button" className="admin-button-secondary" aria-label={`Remove ${entry.file.name} from upload`} onClick={() => setEntries(entries.filter((item) => item.id !== entry.id))}>Remove</button>
           </div>)}
         </div>}

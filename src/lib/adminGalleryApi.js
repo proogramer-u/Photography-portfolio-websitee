@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { matchGalleryCover } from './galleryCoverQuery'
 
 async function writeGallery(query) {
   try {
@@ -20,10 +21,22 @@ export function setGalleryStatus(id, status) {
   return writeGallery(() => supabase.from('galleries').update({ status, updated_at: new Date().toISOString() }).eq('id', id))
 }
 
-export function setGalleryCover(gallery, photoId) {
+export async function setGalleryCover(gallery, photoId) {
   const photo = gallery.images.find((image) => image.id === photoId)
-  if (!photo?.storagePath) return Promise.reject(new Error('Choose a photograph belonging to this gallery.'))
-  return writeGallery(() => supabase.from('galleries').update({ cover_path: photo.storagePath, ...(gallery.coverPositionSupported ? { cover_position_x: 50, cover_position_y: 50 } : {}), updated_at: new Date().toISOString() }).eq('id', gallery.id))
+  if (!photo?.storagePath) throw new Error('Choose a photograph belonging to this gallery.')
+  try {
+    await writeGallery(() => {
+      const query = supabase.from('galleries').update({
+        cover_path: photo.storagePath,
+        ...(gallery.coverPositionSupported ? { cover_position_x: 50, cover_position_y: 50 } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      return matchGalleryCover(query, gallery)
+    })
+  } catch (error) {
+    error.requiresRefresh = true
+    throw error
+  }
 }
 
 

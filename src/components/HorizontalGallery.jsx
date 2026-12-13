@@ -93,15 +93,15 @@ export default function HorizontalGallery({ images, isLiveUnavailable = false, i
     setViewer({ index, opener: event.currentTarget })
   }
   const keyboard = useCallback((event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.target?.closest?.('a, button, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="textbox"]')) return
     const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     if (direction) { event.preventDefault(); navigate(direction) }
   }, [navigate])
   useEffect(() => {
     const pageKeyboard = (event) => {
       // Desktop page shortcuts must not steal arrows from controls or open menus.
-      if (!window.matchMedia('(min-width: 768px) and (pointer: fine)').matches || event.defaultPrevented || document.querySelector('dialog[open], [aria-modal="true"]')) return
-      if (event.target?.closest?.('a, button, input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="textbox"]')) return
+      if (!window.matchMedia('(min-width: 768px) and (pointer: fine)').matches || document.querySelector('dialog[open], [aria-modal="true"]')) return
       keyboard(event)
     }
     window.addEventListener('keydown', pageKeyboard)

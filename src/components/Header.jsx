@@ -54,21 +54,25 @@ function NavigationOverlay({ galleries, loadError, onClose, trigger }) {
   </dialog>, document.body)
 }
 
-export default function Header() {
+export default function Header({ galleries, loadError = false }) {
   const [open, setOpen] = useState(false)
-  const [galleries, setGalleries] = useState(projects)
-  const [loadError, setLoadError] = useState(false)
+  const [navigation, setNavigation] = useState(null)
+  const [navigationError, setNavigationError] = useState(false)
   const trigger = useRef(null)
   useEffect(() => {
+    // The grid already has these rows. Project pages need them only on demand.
+    if (!open || galleries || navigation) return
     let current = true
-    listPublishedGalleries().then((data) => { if (current) setGalleries(data) }).catch(() => { if (current) setLoadError(true) })
+    listPublishedGalleries({ includePhotos: false })
+      .then(data => { if (current) setNavigation(data) })
+      .catch(() => { if (current) setNavigationError(true) })
     return () => { current = false }
-  }, [])
+  }, [open, galleries, navigation])
   return <>
     <nav className="flex justify-between p-4 items-center relative z-50 shrink-0" aria-label="Site">
       <Link to="/" className="hover:text-[#fcf940] transition-colors">Cokorda Bagus Laksmana Iswara</Link>
-      <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label="Open navigation" aria-expanded={open} aria-controls="public-navigation" className="cursor-pointer"><MenuIcon /></button>
+      <button ref={trigger} type="button" onClick={() => { setNavigationError(false); setOpen(true) }} aria-label="Open navigation" aria-expanded={open} aria-controls="public-navigation" className="cursor-pointer"><MenuIcon /></button>
     </nav>
-    <AnimatePresence>{open && <NavigationOverlay galleries={galleries} loadError={loadError} trigger={trigger} onClose={() => setOpen(false)} />}</AnimatePresence>
+    <AnimatePresence>{open && <NavigationOverlay galleries={galleries ?? navigation ?? projects} loadError={loadError || navigationError} trigger={trigger} onClose={() => setOpen(false)} />}</AnimatePresence>
   </>
 }
