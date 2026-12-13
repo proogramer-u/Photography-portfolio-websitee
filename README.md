@@ -36,13 +36,14 @@ The address is usually `http://localhost:5173`. Restart Vite if you change the e
 
 ## What's working
 
-The public site shows published galleries, their covers, and the photos inside them. Images have loading placeholders and failure states, and later photos load lazily.
+The homepage loads separately from gallery and admin code. The gallery grid shares published cover summaries with the menu. Project pages request the selected collection and load menu entries on demand. Images have loading placeholders and failure states, and later photos load lazily.
 
 In the admin dashboard, you can:
 
 - Create a gallery as a draft, with just a name to start.
 - Upload multiple photos when creating a gallery, add captions, and arrange their order before saving.
 - Add multiple photos to an existing gallery, with optional captions.
+- Reorder saved photos by dragging or using the arrow buttons, then choose Save order. This needs `supabase/migrations/20261212_reorder_gallery_photos.sql` after both Trash migrations.
 - Edit a saved photograph’s caption or move it to Trash. Restore it later, or permanently delete its record with a separate confirmation. Trash requires the photo-Trash migration; stored image files are retained. Replace or remove a photo’s gallery cover before moving it to Trash.
 - Rename, publish, unpublish, or move a gallery to Trash. Restore it with its original publication status, or permanently delete it after confirmation.
 - Upload a separate cover, replace or remove it, or use one of the gallery's photos as the cover.
@@ -50,7 +51,7 @@ In the admin dashboard, you can:
 
 Uploads accept JPEG and PNG files up to 20 MiB each. They're converted to WebP in the browser, keeping their proportions. Photos are resized to a maximum 2400px longest edge; covers use 900px.
 
-Separate photo names, descriptions, alt text, and reordering saved photos still need to be connected. Caption editing uses the existing caption field; it does not require a database migration. Trash requires the photo migration (`supabase/migrations/20261014_photo_trash.sql`), then the gallery migration (`supabase/migrations/20261015_gallery_trash.sql`). Review and apply them separately before using Trash. Galleries and photos stay until you restore or permanently delete them. Moving a gallery to Trash preserves its collection; permanently deleting it removes all its photo records, including individually trashed photos.
+Separate photo names, descriptions and alt text still need to be connected. Caption editing uses the existing caption field; it does not require a database migration. Trash requires the photo migration (`supabase/migrations/20261014_photo_trash.sql`), then the gallery migration (`supabase/migrations/20261015_gallery_trash.sql`). Review and apply them separately before using Trash. Galleries and photos stay until you restore or permanently delete them. Moving a gallery to Trash preserves its collection; permanently deleting it removes all its photo records, including individually trashed photos.
 
 ### Google Drive draft imports
 
@@ -69,11 +70,9 @@ To enable imports:
 
 The admin login works, but owner-only permissions still need to be verified and enforced on the backend. The policies in `supabase/schema.sql` allow every authenticated account to manage content. The username alias and React route guard don't replace database and Storage permissions.
 
-The bucket is public, so marking a gallery as a draft or unpublishing it doesn't make its image URLs private. Gallery creation also saves the gallery and photos in separate requests; a failed photo save can leave a partially created gallery.
+The bucket is public, so marking a gallery as a draft or unpublishing it doesn't make its image URLs private. When creating a published gallery manually, the app saves a draft, inserts the photographs, then publishes. These are separate requests. If a save is interrupted, refresh and check for a draft or published gallery before trying again.
 
 Old covers and uploaded files are kept when a cover is replaced or a gallery is deleted. This avoids accidentally removing a photograph used elsewhere, but file cleanup is still pending. Keep the original files in `public/images/` until they're backed up and any migration has been checked.
-
-The [codebase audit](docs/CODEBASE_AUDIT.md) has the full findings and proposed fixes. Those fixes haven't been applied yet.
 
 ## Supabase
 
@@ -93,13 +92,13 @@ Check your existing Supabase setup before running that file. It isn't a migratio
 | `/admin/login` | Admin sign-in |
 | `/admin` | Admin dashboard |
 
-Selecting a gallery in the dashboard adds `?gallery=<id>` to the admin URL. The old `/project-N` routes depend on `src/data/portfolio.js`, which is currently empty.
+Selecting a gallery in the dashboard adds `?gallery=<id>` to the admin URL. A direct link preserves the selection through session restoration or sign-in. The old `/project-N` routes depend on `src/data/portfolio.js`, which is currently empty.
 
 ## Checks and build
 
 ```bash
 npm run lint
-node --test tests/*.test.mjs
+node --test tests/*.test.mjs  # when the local regression suite is available
 npm run build
 ```
 

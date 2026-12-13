@@ -3,6 +3,7 @@ import { bucket } from './galleryApi'
 import { createCoverVariant } from './imageProcessing'
 import { validateUploadFile } from './uploadValidation'
 import { validateCoverPosition } from './coverPosition'
+import { matchGalleryCover } from './galleryCoverQuery'
 
 export async function verifyCoverPositionSupport() {
   try {
@@ -46,18 +47,21 @@ export async function saveExistingGalleryCover(gallery, selection, onProgress = 
   const path = selection.file ? await uploadGalleryCover(selection.file, onProgress) : selection.removed ? null : gallery.coverPath
   onProgress('Saving cover…')
   try {
-    let query = supabase.from('galleries').update({ cover_path: path, ...(positioning ? { cover_position_x: position.x, cover_position_y: position.y } : {}), updated_at: new Date().toISOString() }).eq('id', gallery.id)
-    // Avoid overwriting a cover changed by another browser while this editor was open.
-    query = gallery.coverPath ? query.eq('cover_path', gallery.coverPath) : query.is('cover_path', null)
-    if (gallery.coverPositionSupported) query = query.eq('cover_position_x', gallery.coverPosition?.x ?? 50).eq('cover_position_y', gallery.coverPosition?.y ?? 50)
-    const { data, error } = await query.select(positioning ? 'id, cover_path, cover_position_x, cover_position_y' : 'id, cover_path').single()
+    const query = supabase.from('galleries').update({
+      cover_path: path,
+      ...(positioning ? { cover_position_x: position.x, cover_position_y: position.y } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    const { data, error } = await matchGalleryCover(query, gallery)
+      .select(positioning ? 'id, cover_path, cover_position_x, cover_position_y' : 'id, cover_path').single()
     if (['42703', 'PGRST204'].includes(error?.code) && positioning) { const failure = new Error('Apply the cover-position migration before saving framing. Refresh before retrying; uploaded files were preserved.'); failure.requiresCoverMigration = true; throw failure }
     if (error || !data || data.cover_path !== path || (positioning && (data.cover_position_x == null || data.cover_position_y == null || Number(data.cover_position_x) !== position.x || Number(data.cover_position_y) !== position.y))) throw new Error('Unconfirmed save')
   } catch (error) {
-    if (error.requiresCoverMigration) throw error
     // A failed response may follow a committed write. Keep uploaded and old objects:
     // deleting either here could break a gallery or a shared photograph reference.
-    throw new Error('The cover save could not be confirmed. Refresh the gallery before trying again.')
+    const failure = error.requiresCoverMigration ? error : new Error('The cover save could not be confirmed. Refresh the gallery before trying again.')
+    failure.requiresRefresh = true
+    throw failure
   }
   onProgress('Cover saved.')
   return path

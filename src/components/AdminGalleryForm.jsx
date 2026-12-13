@@ -1,19 +1,20 @@
 import { useRef, useState } from 'react'
-import { processImage, createCoverVariant } from '../lib/imageProcessing'
-import { bucket, saveGallery } from '../lib/galleryApi'
+import { processImage } from '../lib/imageProcessing'
+import { bucket, saveGallery, validateGallerySlug, verifyGallerySlugAvailable } from '../lib/galleryApi'
 import { supabase } from '../lib/supabase'
 import AdminCoverUpload from './admin/AdminCoverUpload'
 import AdminProgress, { AdminSpinner } from './admin/AdminProgress'
 import { uploadGalleryCover, verifyCoverPositionSupport } from '../lib/galleryCoverApi'
 import { validateUploadFile } from '../lib/uploadValidation'
 
-export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) {
+export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel, onRefresh }) {
   const [title, setTitle] = useState('')
   const [slug, setSlug] = useState('')
   const [status, setStatus] = useState('draft')
   const [files, setFiles] = useState([])
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [requiresRefresh, setRequiresRefresh] = useState(false)
   const [cover, setCover] = useState({ file: null, previewUrl: null, removed: false })
   const [progress, setProgress] = useState('')
   const submitting = useRef(false)
@@ -29,7 +30,7 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
       return
     }
     setError('')
-    setFiles(selected.map((file) => ({ file, caption: '' })))
+    setFiles(selected.map((file) => ({ id: crypto.randomUUID(), file, caption: '' })))
   }
 
   function moveFile(index, direction) {
@@ -42,7 +43,7 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
 
   async function handleSubmit(event) {
     event.preventDefault()
-    if (submitting.current) return
+    if (submitting.current || requiresRefresh) return
     if (!title.trim()) {
       setError('Enter a gallery name.')
       return
@@ -52,6 +53,9 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
       return
     }
 
+    const finalSlug = slug || generatedSlug || `gallery-${crypto.randomUUID()}`
+    try { validateGallerySlug(finalSlug) }
+    catch (error) { setError(error.message); return }
     setError('')
     setIsSaving(true)
     submitting.current = true
@@ -60,6 +64,11 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
     let metadataStarted = false
 
     try {
+      if (cover.file || files.length) {
+        setProgress('Checking gallery URL…')
+        try { await verifyGallerySlugAvailable(finalSlug) }
+        catch (error) { setError(error.message); return }
+      }
       if (cover.file && cover.position && (cover.position.x !== 50 || cover.position.y !== 50)) await verifyCoverPositionSupport()
       let chosenCoverPath = null
       if (cover.file) {
@@ -71,7 +80,7 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
       for (const [index, { file, caption }] of files.entries()) {
         setProgress(`Preparing photograph ${index + 1} of ${files.length}…`)
         const image = await processImage(file)
-        const path = `${crypto.randomUUID()}/${image.name}`
+        const path = `photos/${crypto.randomUUID()}.webp`
         setProgress(`Uploading photograph ${index + 1} of ${files.length}…`)
         const { error: uploadError } = await supabase.storage.from(bucket).upload(path, image, { contentType: 'image/webp', upsert: false })
         if (uploadError) throw uploadError
@@ -79,10 +88,7 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
 
         let coverPath = null
         if (index === 0 && !cover.file && !cover.removed) {
-          const cover = await createCoverVariant(file)
-          coverPath = `${crypto.randomUUID()}/cover-${cover.name}`
-          const { error: coverError } = await supabase.storage.from(bucket).upload(coverPath, cover, { contentType: 'image/webp', upsert: false })
-          if (coverError) throw coverError
+          coverPath = await uploadGalleryCover(file, setProgress)
           uploadedPaths.push(coverPath)
         }
 
@@ -94,7 +100,7 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
       await saveGallery({
         gallery: {
           title: title.trim(),
-          slug: slug || generatedSlug || `gallery-${crypto.randomUUID()}`,
+          slug: finalSlug,
           status,
           coverPath: chosenCoverPath || processed[0]?.coverPath || null,
           coverPosition: cover.file ? cover.position : undefined,
@@ -115,7 +121,11 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
           cleanupFailed = Boolean(cleanupError)
         } catch { cleanupFailed = true }
       }
-      setError(error.requiresCoverMigration ? error.message : metadataStarted ? 'Gallery save could not be confirmed. Refresh your galleries before retrying. Uploaded files were preserved safely.' : cleanupFailed ? 'Could not save gallery. Some uploaded files could not be cleaned up; check Storage before retrying.' : 'Could not prepare or upload these images. Check the files, storage access, and connection, then try again.')
+      setRequiresRefresh(metadataStarted && (!error.slugConflict || uploadedPaths.length > 0))
+      if (error.slugConflict || error.requiresCoverMigration) setError(error.message)
+      else if (metadataStarted) setError('Gallery save could not be confirmed. Check for a saved gallery or draft before retrying. Uploaded files were preserved.')
+      else if (cleanupFailed) setError('Could not save gallery. Some uploaded files could not be cleaned up; check Storage before retrying.')
+      else setError('Could not prepare or upload these images. Check the files, storage access, and connection, then try again.')
     } finally {
       setIsSaving(false)
       submitting.current = false
@@ -125,21 +135,34 @@ export default function AdminGalleryForm({ onSaved, onSavingChange, onCancel }) 
 
   return (
     <form onSubmit={handleSubmit} className="admin-simple-form" aria-busy={isSaving}>
-      <fieldset className="admin-form-fields" disabled={isSaving}>
+      <fieldset className="admin-form-fields" disabled={isSaving || requiresRefresh}>
       <label>Gallery name<input required autoFocus value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <AdminCoverUpload value={cover} onChange={setCover} disabled={isSaving} />
+      <AdminCoverUpload value={cover} onChange={setCover} disabled={isSaving || requiresRefresh} />
       <p className="admin-field-hint">A name is all you need. New galleries start as drafts.</p>
       <details className="admin-create-options"><summary>Advanced Options</summary>
       <label>Gallery URL<input value={slug} onChange={(event) => setSlug(event.target.value)} placeholder={generatedSlug || 'generated-from-name'} /></label>
       <p className="admin-field-hint">{generatedSlug || slug ? `Public address: /project/${slug || generatedSlug}` : 'Generated automatically from the gallery name.'}</p>
       <label className="block text-sm font-bold">Visibility<select value={status} onChange={(event) => setStatus(event.target.value)} className="mt-2 border border-gray-300 p-3 font-normal"><option value="draft">Draft</option><option value="published">Published</option></select></label>
       <label className="block text-sm font-bold">Photos (optional)<input multiple accept="image/jpeg,image/png" type="file" onChange={handleFiles} className="mt-2 block w-full border border-gray-300 p-3 font-normal" /></label>
-      {files.length > 0 && <div className="space-y-2">{files.map((item, index) => <div key={`${item.file.name}-${index}`} className="flex items-center gap-2 border border-gray-100 p-2 text-sm"><span className="w-6">{index + 1}</span><span className="flex-1 truncate">{item.file.name}</span><input value={item.caption} onChange={(event) => setFiles(files.map((file, fileIndex) => fileIndex === index ? { ...file, caption: event.target.value } : file))} placeholder="Caption" className="w-1/3 border border-gray-200 px-2 py-1" /><button type="button" onClick={() => moveFile(index, -1)} disabled={index === 0}>Up</button><button type="button" onClick={() => moveFile(index, 1)} disabled={index === files.length - 1}>Down</button></div>)}</div>}
+      {files.length > 0 && <div className="space-y-2">{files.map((item, index) => (
+        <div key={item.id} className="flex items-center gap-2 border border-gray-100 p-2 text-sm">
+          <span className="w-6">{index + 1}</span><span className="flex-1 truncate">{item.file.name}</span>
+          <input aria-label={`Caption for photograph ${index + 1}`} maxLength={2000} value={item.caption}
+            onChange={(event) => setFiles(files.map(file => file.id === item.id ? { ...file, caption: event.target.value } : file))}
+            placeholder="Caption" className="w-1/3 border border-gray-200 px-2 py-1" />
+          <button type="button" aria-label={`Move photograph ${index + 1} up`} onClick={() => moveFile(index, -1)} disabled={index === 0}>Up</button>
+          <button type="button" aria-label={`Move photograph ${index + 1} down`} onClick={() => moveFile(index, 1)} disabled={index === files.length - 1}>Down</button>
+        </div>
+      ))}</div>}
       </details>
       </fieldset>
       {isSaving && <AdminProgress message={progress || 'Saving gallery…'} />}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <div className="admin-form-actions">{onCancel && <button type="button" disabled={isSaving} className="admin-button-secondary" onClick={onCancel}>Cancel</button>}<button disabled={isSaving || !title.trim()} className="admin-button-primary">{isSaving && <AdminSpinner />}{isSaving ? 'Saving…' : 'Create Gallery'}</button></div>
+      <div className="admin-form-actions">
+        {onCancel && <button type="button" disabled={isSaving} className="admin-button-secondary" onClick={onCancel}>Cancel</button>}
+        {requiresRefresh ? <button type="button" className="admin-button-primary" onClick={onRefresh}>Refresh galleries</button>
+          : <button disabled={isSaving || !title.trim()} className="admin-button-primary">{isSaving && <AdminSpinner />}{isSaving ? 'Saving…' : 'Create Gallery'}</button>}
+      </div>
     </form>
   )
 }
